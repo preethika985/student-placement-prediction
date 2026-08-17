@@ -1,0 +1,751 @@
+
+
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+import seaborn as sns
+
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler
+
+from sklearn.linear_model import LogisticRegression
+from sklearn.tree import DecisionTreeClassifier
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.svm import SVC
+
+from sklearn.metrics import (
+    accuracy_score,
+    precision_score,
+    recall_score,
+    f1_score,
+    confusion_matrix,
+    classification_report,
+    roc_auc_score,
+    roc_curve
+)
+
+import joblib
+
+print("All libraries imported successfully!")
+
+
+
+
+df = pd.read_csv("student_placement_dataset.csv")
+
+print("Dataset Loaded Successfully!")
+
+print("Number of Rows:", df.shape[0])
+print("Number of Columns:", df.shape[1])
+
+display(df.head())
+
+
+print("Dataset Shape:")
+print(df.shape)
+
+print("\nColumn Names:")
+print(df.columns.tolist())
+
+print("\nDataset Information:")
+df.info()
+
+print("\nFirst 5 Records:")
+display(df.head())
+
+
+print("Missing Values:")
+print(df.isnull().sum())
+
+print("\nTotal Missing Values:")
+print(df.isnull().sum().sum())
+
+print("\nDuplicate Rows:")
+print(df.duplicated().sum())
+
+# Remove duplicate rows
+df = df.drop_duplicates()
+
+print("\nDataset after removing duplicates:")
+print(df.shape)
+
+
+print("Statistical Summary:")
+
+display(df.describe())
+
+
+plt.figure(figsize=(7,5))
+
+sns.countplot(
+    data=df,
+    x="Placement_Status"
+)
+
+plt.title("Student Placement Status Distribution")
+plt.xlabel("Placement Status")
+plt.ylabel("Number of Students")
+
+plt.show()
+
+plt.figure(figsize=(8,5))
+
+sns.boxplot(
+    data=df,
+    x="Placement_Status",
+    y="CGPA"
+)
+
+plt.title("CGPA vs Placement Status")
+plt.xlabel("Placement Status")
+plt.ylabel("CGPA")
+
+plt.show()
+
+
+skill_features = [
+    "Aptitude_Score",
+    "Technical_Score",
+    "Communication_Score"
+]
+
+for feature in skill_features:
+
+    plt.figure(figsize=(7,5))
+
+    sns.boxplot(
+        data=df,
+        x="Placement_Status",
+        y=feature
+    )
+
+    plt.title(f"{feature} vs Placement Status")
+    plt.xlabel("Placement Status")
+    plt.ylabel(feature)
+
+    plt.show()
+
+   
+plt.figure(figsize=(8,5))
+
+sns.countplot(
+    data=df,
+    x="Internship_Months",
+    hue="Placement_Status"
+)
+
+plt.title("Internship Experience vs Placement")
+plt.xlabel("Internship Months")
+plt.ylabel("Number of Students")
+
+plt.show()
+
+
+plt.figure(figsize=(8,5))
+
+sns.countplot(
+    data=df,
+    x="Projects",
+    hue="Placement_Status"
+)
+
+plt.title("Projects vs Placement")
+plt.xlabel("Number of Projects")
+plt.ylabel("Number of Students")
+
+plt.show()
+
+
+
+numeric_df = df.select_dtypes(
+    include=np.number
+)
+
+plt.figure(figsize=(12,8))
+
+sns.heatmap(
+    numeric_df.corr(),
+    annot=True,
+    cmap="coolwarm",
+    fmt=".2f"
+)
+
+plt.title("Correlation Heatmap")
+
+plt.show()
+
+
+# Input features
+X = df.drop(
+    columns=[
+        "Student_ID",
+        "Placement_Status",
+        "Package_LPA"
+    ]
+)
+
+# Target variable
+y = df["Placement_Status"]
+
+# Convert target into numbers
+y = y.map({
+    "Not Placed": 0,
+    "Placed": 1
+})
+
+print("Input Features:")
+print(X.columns.tolist())
+
+print("\nTarget Variable:")
+print("Placement_Status")
+
+print("\nTarget Values:")
+print(y.value_counts())
+
+
+X_train, X_test, y_train, y_test = train_test_split(
+    X,
+    y,
+    test_size=0.20,
+    random_state=42,
+    stratify=y
+)
+
+print("Training Data:", X_train.shape)
+print("Testing Data :", X_test.shape)
+
+
+# Feature Scaling
+
+scaler = StandardScaler()
+
+X_train_scaled = scaler.fit_transform(X_train)
+
+X_test_scaled = scaler.transform(X_test)
+
+print("\nFeature scaling completed!")
+
+
+
+models = {
+
+    "Logistic Regression":
+        LogisticRegression(),
+
+    "Decision Tree":
+        DecisionTreeClassifier(
+            max_depth=5,
+            random_state=42
+        ),
+
+    "Random Forest":
+        RandomForestClassifier(
+            n_estimators=200,
+            random_state=42
+        ),
+
+    "SVM":
+        SVC(
+            probability=True,
+            random_state=42
+        )
+}
+
+
+results = []
+
+trained_models = {}
+
+
+for name, model in models.items():
+
+    # Train model
+    model.fit(
+        X_train_scaled,
+        y_train
+    )
+
+    # Predict
+    y_pred = model.predict(
+        X_test_scaled
+    )
+
+    # Calculate metrics
+    accuracy = accuracy_score(
+        y_test,
+        y_pred
+    )
+
+    precision = precision_score(
+        y_test,
+        y_pred
+    )
+
+    recall = recall_score(
+        y_test,
+        y_pred
+    )
+
+    f1 = f1_score(
+        y_test,
+        y_pred
+    )
+
+    results.append({
+
+        "Model": name,
+
+        "Accuracy": accuracy,
+
+        "Precision": precision,
+
+        "Recall": recall,
+
+        "F1 Score": f1
+    })
+
+    trained_models[name] = model
+
+
+# Create results table
+
+results_df = pd.DataFrame(results)
+
+display(results_df)
+
+
+
+# Model comparison graph
+
+comparison = results_df.melt(
+    id_vars="Model",
+    var_name="Metric",
+    value_name="Score"
+)
+
+plt.figure(figsize=(12,6))
+
+sns.barplot(
+    data=comparison,
+    x="Model",
+    y="Score",
+    hue="Metric"
+)
+
+plt.title("Machine Learning Model Comparison")
+
+plt.xlabel("Machine Learning Model")
+plt.ylabel("Score")
+
+plt.ylim(0,1)
+
+plt.xticks(rotation=20)
+
+plt.show()
+
+
+# Find best model
+
+best_model_name = results_df.loc[
+    results_df["Accuracy"].idxmax(),
+    "Model"
+]
+
+best_model = trained_models[
+    best_model_name
+]
+
+print("====================================")
+print("BEST MODEL:", best_model_name)
+print("====================================")
+
+
+# Prediction using best model
+
+y_pred = best_model.predict(
+    X_test_scaled
+)
+
+
+# Classification Report
+
+print("\nClassification Report:")
+
+print(
+    classification_report(
+        y_test,
+        y_pred,
+        target_names=[
+            "Not Placed",
+            "Placed"
+        ]
+    )
+)
+
+
+# Confusion Matrix
+
+cm = confusion_matrix(
+    y_test,
+    y_pred
+)
+
+plt.figure(figsize=(6,5))
+
+sns.heatmap(
+    cm,
+    annot=True,
+    fmt="d",
+    cmap="Blues",
+    xticklabels=[
+        "Not Placed",
+        "Placed"
+    ],
+    yticklabels=[
+        "Not Placed",
+        "Placed"
+    ]
+)
+
+plt.title(
+    "Confusion Matrix - " + best_model_name
+)
+
+plt.xlabel("Predicted")
+
+plt.ylabel("Actual")
+
+plt.show()
+
+
+# New student details
+
+new_student = pd.DataFrame({
+
+    "CGPA": [8.5],
+
+    "10th_Percentage": [85],
+
+    "12th_Percentage": [82],
+
+    "Backlogs": [0],
+
+    "Attendance_Percentage": [90],
+
+    "Aptitude_Score": [80],
+
+    "Technical_Score": [85],
+
+    "Communication_Score": [78],
+
+    "Internship_Months": [3],
+
+    "Projects": [3],
+
+    "Certifications": [3]
+
+})
+
+
+# Scale the new student data
+
+new_student_scaled = scaler.transform(
+    new_student
+)
+
+
+# Predict placement
+
+prediction = best_model.predict(
+    new_student_scaled
+)
+
+
+# Get probability
+
+probability = best_model.predict_proba(
+    new_student_scaled
+)[0][1]
+
+
+# Display result
+
+print("====================================")
+print("       STUDENT PLACEMENT RESULT")
+print("====================================")
+
+if prediction[0] == 1:
+
+    print("Prediction : PLACED")
+
+else:
+
+    print("Prediction : NOT PLACED")
+
+
+print(
+    f"Placement Probability : {probability * 100:.2f}%"
+)
+
+
+
+joblib.dump(
+    best_model,
+    "student_placement_model.pkl"
+)
+
+joblib.dump(
+    scaler,
+    "student_placement_scaler.pkl"
+)
+
+print("\nModel saved successfully!")
+
+
+!pip install -q gradio
+
+
+import gradio as gr
+import pandas as pd
+import numpy as np
+
+
+
+def predict_placement(
+    cgpa,
+    percentage_10th,
+    percentage_12th,
+    backlogs,
+    attendance,
+    aptitude,
+    technical,
+    communication,
+    internship,
+    projects,
+    certifications
+):
+
+    # Create dataframe with same feature names
+    student = pd.DataFrame({
+
+        "CGPA": [cgpa],
+
+        "10th_Percentage": [percentage_10th],
+
+        "12th_Percentage": [percentage_12th],
+
+        "Backlogs": [backlogs],
+
+        "Attendance_Percentage": [attendance],
+
+        "Aptitude_Score": [aptitude],
+
+        "Technical_Score": [technical],
+
+        "Communication_Score": [communication],
+
+        "Internship_Months": [internship],
+
+        "Projects": [projects],
+
+        "Certifications": [certifications]
+    })
+
+    # Scale input
+    student_scaled = scaler.transform(student)
+
+    # Prediction
+    prediction = best_model.predict(student_scaled)[0]
+
+    # Probability
+    probability = best_model.predict_proba(
+        student_scaled
+    )[0][1]
+
+    probability_percent = probability * 100
+
+    # Result
+    if prediction == 1:
+
+        result = "🎉 PLACED"
+
+        message = (
+            f"Student is predicted to be PLACED.\n\n"
+            f"Placement Probability: "
+            f"{probability_percent:.2f}%"
+        )
+
+    else:
+
+        result = "❌ NOT PLACED"
+
+        message = (
+            f"Student is predicted to be NOT PLACED.\n\n"
+            f"Placement Probability: "
+            f"{probability_percent:.2f}%"
+        )
+
+    return result, message
+
+
+# CREATE FRONTEND INTERFACE
+
+
+with gr.Blocks(
+    title="Student Placement Prediction"
+) as app:
+
+
+    # TITLE
+
+
+    gr.Markdown(
+        """
+        # 🎓 Student Placement Prediction System
+
+        ### Machine Learning Based Placement Prediction
+
+        Enter the student's academic performance, skills,
+        internship experience and project details to predict
+        placement status.
+        """
+    )
+
+
+    # INPUT SECTION
+
+
+    gr.Markdown("## 📊 Student Details")
+
+    with gr.Row():
+
+        with gr.Column():
+
+            cgpa = gr.Number(
+                label="CGPA",
+                value=7.5,
+                minimum=0,
+                maximum=10
+            )
+
+            percentage_10th = gr.Number(
+                label="10th Percentage",
+                value=75,
+                minimum=0,
+                maximum=100
+            )
+
+            percentage_12th = gr.Number(
+                label="12th Percentage",
+                value=75,
+                minimum=0,
+                maximum=100
+            )
+
+            backlogs = gr.Number(
+                label="Number of Backlogs",
+                value=0,
+                minimum=0,
+                maximum=10,
+                precision=0
+            )
+
+            attendance = gr.Number(
+                label="Attendance Percentage",
+                value=85,
+                minimum=0,
+                maximum=100
+            )
+
+        with gr.Column():
+
+            aptitude = gr.Number(
+                label="Aptitude Score",
+                value=70,
+                minimum=0,
+                maximum=100
+            )
+
+            technical = gr.Number(
+                label="Technical Score",
+                value=70,
+                minimum=0,
+                maximum=100
+            )
+
+            communication = gr.Number(
+                label="Communication Score",
+                value=70,
+                minimum=0,
+                maximum=100
+            )
+
+            internship = gr.Number(
+                label="Internship Months",
+                value=2,
+                minimum=0,
+                maximum=24,
+                precision=0
+            )
+
+            projects = gr.Number(
+                label="Number of Projects",
+                value=2,
+                minimum=0,
+                maximum=20,
+                precision=0
+            )
+
+            certifications = gr.Number(
+                label="Number of Certifications",
+                value=2,
+                minimum=0,
+                maximum=20,
+                precision=0
+            )
+
+   
+    predict_button = gr.Button(
+        "🔮 Predict Placement",
+        variant="primary"
+    )
+
+    
+    gr.Markdown("## 📌 Prediction Result")
+
+    result = gr.Textbox(
+        label="Placement Status"
+    )
+
+    probability = gr.Textbox(
+        label="Prediction Details"
+    )
+
+    
+
+    predict_button.click(
+
+        fn=predict_placement,
+
+        inputs=[
+            cgpa,
+            percentage_10th,
+            percentage_12th,
+            backlogs,
+            attendance,
+            aptitude,
+            technical,
+            communication,
+            internship,
+            projects,
+            certifications
+        ],
+
+        outputs=[
+            result,
+            probability
+        ]
+    )
+
+
+app.launch(share=True)
